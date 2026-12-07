@@ -51,10 +51,11 @@ def cache_status():
     config_info = None
     if config:
         config_info = {
-            "tickers_count": len(config.tickers),
             "blocks": config.blocks,
+            "concurrency": config.concurrency,
             "adaptive_cache": config.adaptive_cache,
             "cache_size": config.cache_size,
+            "proactive_fetch_top_n": config.proactive_fetch_top_n,
         }
 
     scheduler_info = None
