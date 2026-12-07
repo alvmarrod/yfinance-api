@@ -19,6 +19,9 @@ jobs:
       - name: Build image
         run: docker build -t yfinance-api-ci .
 
+      - name: Run tests
+        run: docker run --rm yfinance-api-ci sh -c "pip install --quiet pytest==9.2.0 && python -m pytest -q"
+
       - name: Assert production command uses gunicorn
         run: |
           cmd="$(docker image inspect yfinance-api-ci --format '{{json .Config.Cmd}}')"
