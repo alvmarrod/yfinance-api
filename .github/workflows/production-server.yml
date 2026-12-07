@@ -1,0 +1,56 @@
+name: Production Server
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t yfinance-api-ci .
+
+      - name: Assert production command uses gunicorn
+        run: |
+          cmd="$(docker image inspect yfinance-api-ci --format '{{json .Config.Cmd}}')"
+          echo "Runtime command: $cmd"
+          python3 - "$cmd" <<'PY'
+          import json
+          import sys
+
+          cmd = json.loads(sys.argv[1])
+          if not cmd or cmd[0] != "gunicorn":
+              sys.exit(f"::error::Expected gunicorn as the production command, got {cmd}")
+          if any("flask" in str(part).lower() for part in cmd):
+              sys.exit("::error::Flask development server detected in production command")
+          PY
+
+      - name: Smoke-test health endpoint
+        run: |
+          docker run -d --name yfinance-api-ci -p 5000:5000 \
+            -e CACHE_CONFIG_PATH=/app/cache_config.json yfinance-api-ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:5000/health; then
+              echo "Health check passed"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed"
+          docker logs yfinance-api-ci
+          exit 1
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f yfinance-api-ci || true
+          docker image rm -f yfinance-api-ci || true

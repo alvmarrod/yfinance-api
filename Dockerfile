@@ -11,4 +11,4 @@ RUN mkdir -p cache
 
 EXPOSE 5000
 
-CMD [ "python3", "-m", "flask", "run", "--host=0.0.0.0" ]
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "300", "--bind", "0.0.0.0:5000", "app:app"]
