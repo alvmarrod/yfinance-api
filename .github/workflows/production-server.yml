@@ -57,3 +57,40 @@ jobs:
         run: |
           docker rm -f yfinance-api-ci || true
           docker image rm -f yfinance-api-ci || true
+
+  version-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check version and changelog
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          VERSION="$(cat version.txt)"
+          echo "version.txt: $VERSION"
+
+          if ! grep -Fq "## [$VERSION]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md is missing the [$VERSION] section"
+            exit 1
+          fi
+
+          LATEST="$(git tag --list 'v*' --sort=-v:refname | head -n1 || true)"
+          if [ -n "$LATEST" ]; then
+            LATEST_VERSION="${LATEST#v}"
+            if [ "$(printf '%s\n%s\n' "$LATEST_VERSION" "$VERSION" | sort -V | tail -n1)" != "$VERSION" ]; then
+              echo "::error::version.txt ($VERSION) is behind the latest tag ($LATEST)"
+              exit 1
+            fi
+
+            if git diff --name-only "origin/$BASE_REF...HEAD" \
+                | grep -Eq '^(Dockerfile|requirements\.txt|app\.py|api/|services/|utils/)' \
+               && [ "$VERSION" = "$LATEST_VERSION" ]; then
+              echo "::error::runtime code changed; bump version.txt above $LATEST"
+              exit 1
+            fi
+          fi
