@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.23.1] - 2026-12-08
+
+### Changed
+
+- Production image now runs gunicorn instead of the Flask development server.
+- CI fails if the production command is not gunicorn.
+
+### Fixed
+
+- `/cache/status` builds its config summary from real `CacheConfig` fields; the invalid `tickers` attribute was removed.
+
+### Added
+
+- Version-check CI and automatic GitHub release workflow.
+
 ## [0.23.0] - 2026-09-02
 
 ### Fixed
